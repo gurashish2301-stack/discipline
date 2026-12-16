@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Lets the page fill a phone screen properly, including the notch / home-bar areas -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+  <!-- APP NAME (shown in the browser tab): change "Discipline" here -->
+  <title>Discipline</title>
+  <meta name="description" content="A personal discipline and habit tracker.">
+
+  <!-- PWA manifest: tells the phone the app's name, icons and colours -->
+  <link rel="manifest" href="./manifest.webmanifest">
+
+  <!-- THEME COLOUR (top bar colour on Android): keep in sync with manifest.webmanifest -->
+  <meta name="theme-color" content="#1F3A5F">
+
+  <!-- iPhone / iPad "Add to Home Screen" settings -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <!-- APP NAME (shown under the icon on iPhone): change "Discipline" here -->
+  <meta name="apple-mobile-web-app-title" content="Discipline">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- The screens (Today, Stats, Settings, habit editor) and the bottom nav are drawn by app.js into this box.
+       APP NAME shown in the header: search for "Discipline" in app.js. -->
+  <div class="app" id="app">
+    <noscript><p style="padding:24px">Discipline needs JavaScript turned on.</p></noscript>
+  </div>
+
+  <!-- Full-screen reminder card (filled in by app.js when a reminder time arrives) -->
+  <div class="alarm" id="alarm" hidden></div>
+
+  <!-- Small message that pops up above the bottom nav -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- store.js = saved data and rules, alarm.js = sound / speech / alarm links, app.js = screens. Order matters. -->
+  <script src="./store.js"></script>
+  <script src="./alarm.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
