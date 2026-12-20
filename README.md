@@ -12,13 +12,15 @@ Discipline is a small habit-tracking app that you put on your phone's Home Scree
   - A progress ring for the day.
   - Current and best streak for each habit.
   - Days a habit isn't scheduled never break its streak.
+  - Previous and next day buttons, so you can open an earlier day and edit it the same way as today. Future days cannot be opened.
+  - Your personal day runs from 5:00 AM to 5:00 AM Atlantic time. From 12:00 AM through 4:59 AM, the app still counts that as the previous day.
 - **Starter habits**: 1 push-up, Skincare (2 times a day), Shower and Stretching. You can edit or delete all of them. They are added only the first time you open the app.
 - **Wake-up time**: tap "I woke up now", or set the time yourself. One entry per day.
 - **Daily check-in**: pick a mood from 1 to 5 and write one line about your day.
 - **Habits**: add, edit, delete and reorder. Each has a name, emoji, colour, schedule (every day or chosen weekdays), how many times a day, and reminder times.
 - **Stats**
   - 7-day and 30-day completion for each habit, plus streaks.
-  - A calendar heatmap of the last 5 weeks, which you can filter to one habit.
+  - A calendar heatmap of the last 5 weeks, which you can filter to one habit. Tap a past day to open and edit it.
   - Your average wake-up time over 7 and 30 days, with how many days you logged.
   - Your average mood and your recent notes.
 - **Settings**
@@ -38,7 +40,7 @@ Discipline is a small habit-tracking app that you put on your phone's Home Scree
 - `alarm.js`: sound, voice, vibration and the phone-alarm links.
 - `app.js`: the screens, and the timer that checks for reminders.
 - `manifest.webmanifest`: the app's name and icons for the phone.
-- `sw.js`: lets the app work offline. After you change any file, change `discipline-v3` to `discipline-v4` in this file so phones pick up the update.
+- `sw.js`: lets the app work offline. After you change any file, change `discipline-v4` to `discipline-v5` in this file so phones pick up the update.
 - `icons/` and `make_icons.py`: the app icons, and a script that regenerates them.
 - `features.md`, `screenshot*.png`, `README.md`: notes and pictures. Not needed for hosting.
 
@@ -132,5 +134,6 @@ Likewise, the Android alarm button and the vibration are **not confirmed on a re
 - App name: `"name"` and `"short_name"` in `manifest.webmanifest`, the `<title>` and the iPhone title tag in `index.html`, and "Discipline" in the headers in `app.js`.
 - Colours: the top of `styles.css` (light) and the dark-mode blocks right below it.
 - Starter habits: `seedHabits()` in `store.js`.
+- Day boundary: `DAY_START_HOUR` and `DAY_TZ` in `store.js` (5:00 AM Atlantic).
 - What the phone says out loud: `speakText()` in `app.js`.
 - Always bump the cache name in `sw.js` after any change.

@@ -84,6 +84,18 @@ h1, h2, h3, p { margin: 0; }
   font-size: 14px; color: var(--muted); background: var(--card);
   border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; white-space: nowrap;
 }
+.header-day { align-items: flex-start; padding-bottom: 8px; }
+.day-nav {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 12px;
+}
+.day-nav-date {
+  flex: 1; text-align: center; font-size: 16px; font-weight: 700; color: var(--title);
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: 10px 12px; min-height: 44px; display: flex; align-items: center; justify-content: center;
+}
+.day-nav .icon-btn { width: 44px; height: 44px; font-size: 26px; line-height: 1; }
+.back-today { display: inline-block; margin: -4px 0 12px; }
 
 .content { flex: 1; padding: 6px 20px calc(96px + var(--safe-bottom)); }
 
@@ -239,7 +251,8 @@ div.habit-main { cursor: default; }
 .bar-fill { display: block; height: 100%; border-radius: 999px; }
 .heatmap { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 6px; }
 .hm-head { text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); }
-.hm-cell { aspect-ratio: 1; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--muted); }
+.hm-cell { aspect-ratio: 1; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--muted); border: 0; padding: 0; width: 100%; background: transparent; }
+button.hm-cell { cursor: pointer; }
 .hm-cell.full, .hm-cell.part { background: rgba(46, 139, 87, var(--a, 1)); color: #fff; }
 .hm-cell.zero { background: var(--track); }
 .hm-cell.none { border: 1px dashed var(--line); background: transparent; }
