@@ -524,7 +524,7 @@
         }
       });
     });
-    var nowMs = now.getTime();
+    var nowMs = Date.now();
     ui.snoozes = ui.snoozes.filter(function (s) {
       if (s.due > nowMs) return true;
       var h = Store.getHabit(s.id);
