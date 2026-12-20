@@ -1,9 +1,9 @@
 /* =====================================================================
    Discipline - service worker (makes the app work offline)
-   CACHE VERSION: bump "v1" to "v2", "v3", ... after you change any file,
+   CACHE VERSION: bump "v3" to "v4", "v5", ... after you change any file,
    so phones pick up the new version.
    ===================================================================== */
-const CACHE_VERSION = "discipline-v3";
+const CACHE_VERSION = "discipline-v4";
 
 // The app shell: every file needed to show the app. Paths are relative to this folder.
 const APP_SHELL = [

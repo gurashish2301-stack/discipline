@@ -3,6 +3,11 @@
    Everything the app remembers lives here, saved on this phone only
    (localStorage). No network. Exposes one global: Store.
 
+   PERSONAL DAY: 5:00 AM to 5:00 AM Atlantic time (America/Halifax).
+   From 12:00 AM through 4:59 AM, dateKey() / today() still return the
+   previous calendar date. Saved keys stay "YYYY-MM-DD"; the storage
+   format is unchanged.
+
    SAVED SHAPE (schemaVersion 1), also used by export / import:
    {
      app: "discipline", schemaVersion: 1,
@@ -29,6 +34,8 @@
   var COLORS = ["#1F3A5F", "#E07A3F", "#2E8B57", "#7B4FBF", "#D64D6B", "#0E8FA6", "#B58900", "#5B6770"];
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   var TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+  var DAY_TZ = "America/Halifax";   // Atlantic time
+  var DAY_START_HOUR = 5;           // personal day starts at 5:00 AM Atlantic
 
   var state = null;
   var storageOK = true;
@@ -36,11 +43,50 @@
 
   /* ---------- small helpers ---------- */
   function pad(n) { return (n < 10 ? "0" : "") + n; }
-  function dateKey(d) { d = d || new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function keyFromYMD(y, m, d) { return y + "-" + pad(m) + "-" + pad(d); }
+  // Calendar arithmetic on YYYY-MM-DD keys. Does not apply the 5 AM rule.
+  function addDays(k, n) {
+    var p = String(k).split("-");
+    var dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n));
+    return keyFromYMD(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+  }
   function parseKey(k) { var p = k.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
-  function addDays(k, n) { var d = parseKey(k); d.setDate(d.getDate() + n); return dateKey(d); }
   function weekday(k) { return parseKey(k).getDay(); }
-  function timeNow() { var d = new Date(); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+
+  // Year, month, day, hour and minute in Atlantic time.
+  function atlanticParts(d) {
+    d = d || new Date();
+    try {
+      var fmt = new Intl.DateTimeFormat("en-CA", {
+        timeZone: DAY_TZ, year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      });
+      var parts = {};
+      fmt.formatToParts(d).forEach(function (p) { if (p.type !== "literal") parts[p.type] = p.value; });
+      var hour = parseInt(parts.hour, 10);
+      if (hour === 24) hour = 0;
+      return { year: +parts.year, month: +parts.month, day: +parts.day, hour: hour, minute: +parts.minute };
+    } catch (e) {
+      return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), hour: d.getHours(), minute: d.getMinutes() };
+    }
+  }
+  // Personal day key: before 5:00 AM Atlantic, this is the previous calendar date.
+  function dateKey(d) {
+    var p = atlanticParts(d);
+    var key = keyFromYMD(p.year, p.month, p.day);
+    return p.hour < DAY_START_HOUR ? addDays(key, -1) : key;
+  }
+  function today() { return dateKey(); }
+  function timeNow() {
+    var p = atlanticParts();
+    return pad(p.hour) + ":" + pad(p.minute);
+  }
+  function minutesNow() {
+    var p = atlanticParts();
+    return p.hour * 60 + p.minute;
+  }
+  // Today and any earlier day can be edited. Future days cannot.
+  function canEditDay(key) { return typeof key === "string" && DATE_RE.test(key) && key <= today(); }
   function newId() {
     try { if (global.crypto && crypto.randomUUID) return "h" + crypto.randomUUID().replace(/-/g, "").slice(0, 12); } catch (e) {}
     return "h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -223,6 +269,7 @@
   function setCount(id, key, n) {
     var h = getHabit(id);
     if (!h) return 0;
+    if (!canEditDay(key)) return getCount(id, key);
     n = Math.max(0, Math.min(h.timesPerDay, n));
     if (n > 0) { state.checks[key] = state.checks[key] || {}; state.checks[key][id] = n; }
     else if (state.checks[key]) { delete state.checks[key][id]; if (!Object.keys(state.checks[key]).length) delete state.checks[key]; }
@@ -262,14 +309,18 @@
   /* ---------- wake-up log (one entry per day) ---------- */
   function getWake(key) { return state.wake[key] || ""; }
   function setWake(key, time) {
-    if (!TIME_RE.test(time)) return false;
+    if (!canEditDay(key) || !TIME_RE.test(time)) return false;
     state.wake[key] = time; save(); return true;
   }
-  function clearWake(key) { delete state.wake[key]; save(); }
+  function clearWake(key) {
+    if (!canEditDay(key)) return;
+    delete state.wake[key]; save();
+  }
 
   /* ---------- daily check-in ---------- */
   function getCheckin(key) { return state.checkins[key] || { mood: null, note: "" }; }
   function setCheckin(key, mood, note) {
+    if (!canEditDay(key)) return;
     mood = mood === null || mood === undefined ? null : clampInt(mood, 1, 5, null);
     note = String(note || "").trim().slice(0, 280);
     if (mood === null && !note) delete state.checkins[key];
@@ -381,7 +432,8 @@
 
   global.Store = {
     COLORS: COLORS, SCHEMA_VERSION: SCHEMA_VERSION,
-    init: init, today: function () { return dateKey(); }, dateKey: dateKey, parseKey: parseKey, addDays: addDays, timeNow: timeNow,
+    init: init, today: today, dateKey: dateKey, parseKey: parseKey, addDays: addDays, timeNow: timeNow,
+    minutesNow: minutesNow, canEditDay: canEditDay, DAY_TZ: DAY_TZ, DAY_START_HOUR: DAY_START_HOUR,
     habits: habits, getHabit: getHabit, addHabit: addHabit, updateHabit: updateHabit, deleteHabit: deleteHabit, moveHabit: moveHabit,
     isScheduled: isScheduled, getCount: getCount, isComplete: isComplete, tap: tap, undo: undo, streaks: streaks,
     getWake: getWake, setWake: setWake, clearWake: clearWake, getCheckin: getCheckin, setCheckin: setCheckin,

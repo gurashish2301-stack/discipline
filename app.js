@@ -30,6 +30,7 @@
     view: "main",          // main | habits | edit
     manageFrom: "today",
     today: "",
+    day: "",               // the day currently shown on the Today screen (today or an earlier day)
     draft: null,           // habit being edited (id null = new habit)
     error: "",
     confirmDelete: false,
@@ -70,6 +71,20 @@
   function fmtMin(total) { return fmt12(pad2(Math.floor(total / 60)) + ":" + pad2(total % 60)); }
   function toMin(t) { return parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3, 5), 10); }
   function prettyDate(key) { return Store.parseKey(key).toLocaleDateString(undefined, { month: "short", day: "numeric" }); }
+  function viewedDay() {
+    var d = ui.day || ui.today;
+    if (!d || d > ui.today) d = ui.today;
+    return d;
+  }
+  function isViewingToday() { return viewedDay() === ui.today; }
+  function openDay(key) {
+    if (!key || key > ui.today) return;
+    ui.day = key;
+    ui.tab = "today";
+    ui.view = "main";
+    ui.moodDraft = undefined;
+    ui.noteDraft = undefined;
+  }
   function scheduleText(h) {
     var s = h.schedule.type === "daily" ? "Every day" : h.schedule.days.map(function (d) { return DAY_NAMES[d]; }).join(", ");
     return s + (h.timesPerDay > 1 ? " \u00B7 " + h.timesPerDay + "\u00D7 a day" : "") + (h.reminders.length ? " \u00B7 \uD83D\uDD14 " + h.reminders.length : "");
@@ -107,15 +122,16 @@
   function habitCard(h, T, scheduled) {
     var n = h.timesPerDay, c = Math.min(Store.getCount(h.id, T), n);
     var done = c >= n;
-    var st = Store.streaks(h, T);
+    var st = Store.streaks(h, ui.today);
     var pct = Math.round(c / n * 100);
+    var dayWord = isViewingToday() ? "today" : "this day";
     var streakText = (st.current > 0 ? "\uD83D\uDD25 " : "") + st.current + " streak \u00B7 best " + st.best;
     var cls = "card habit" + (done ? " done" : "") + (scheduled ? "" : " rest");
     var check = '<span class="check" style="--c:' + h.color + ';--p:' + pct + '%">' +
       (done ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
             : (n > 1 ? '<b>' + c + '/' + n + '</b>' : '<span class="emoji-in">' + esc(h.emoji) + '</span>')) + '</span>';
     var body = '<span class="habit-text"><span class="habit-name"><span class="h-emoji">' + esc(h.emoji) + '</span> <span class="h-label">' + esc(h.name) + '</span></span>' +
-      '<span class="habit-meta">' + esc(streakText) + (n > 1 ? " \u00B7 " + c + " of " + n + " today" : "") + '</span></span>';
+      '<span class="habit-meta">' + esc(streakText) + (n > 1 ? " \u00B7 " + c + " of " + n + " " + dayWord : "") + '</span></span>';
     var right = "";
     if (!scheduled) right = '<span class="pill">Rest day</span>';
     else if (done) right = '<span class="pill pill-done">Done</span>';
@@ -134,6 +150,10 @@
         '<div class="wake-row"><span class="wake-big" id="wake-text">' + esc(fmt12(w)) + '</span>' +
         '<label class="time-edit">Edit <input type="time" id="wake-time" value="' + w + '" aria-label="Wake-up time"></label></div></section>';
     }
+    if (!isViewingToday()) {
+      return '<section class="card block" id="wake-card"><div class="block-head"><h2>Wake-up time</h2></div>' +
+        '<div class="wake-row"><label class="time-edit">Set <input type="time" id="wake-time" value="" aria-label="Set wake-up time"></label></div></section>';
+    }
     return '<section class="card block" id="wake-card"><div class="block-head"><h2>Wake-up time</h2></div>' +
       '<div class="wake-row"><button class="btn primary" data-action="wake-now">I woke up now</button>' +
       '<label class="time-edit">or set <input type="time" id="wake-time" value="" aria-label="Set wake-up time"></label></div></section>';
@@ -147,26 +167,44 @@
       return '<button class="mood' + (mood === m.v ? " on" : "") + '" data-action="mood" data-mood="' + m.v + '" aria-label="Mood ' + m.v + ': ' + m.label + '" aria-pressed="' + (mood === m.v) + '">' + m.e + '</button>';
     }).join("");
     var isSaved = (saved.mood !== null || saved.note) && saved.mood === mood && saved.note === note;
+    var dayAsk = isViewingToday() ? "How was today?" : "How was this day?";
+    var notePh = isViewingToday() ? "One line about today" : "One line about this day";
     return '<section class="card block" id="checkin-card"><div class="block-head"><h2>Daily check-in</h2>' +
       (isSaved ? '<span class="saved-tag" id="checkin-saved">Saved \u2713</span>' : '') + '</div>' +
-      '<p class="sub">How was today?</p><div class="moods">' + moods + '</div>' +
-      '<div class="note-row"><input type="text" id="note" maxlength="140" placeholder="One line about today" value="' + esc(note) + '" aria-label="One-line note">' +
+      '<p class="sub">' + dayAsk + '</p><div class="moods">' + moods + '</div>' +
+      '<div class="note-row"><input type="text" id="note" maxlength="140" placeholder="' + notePh + '" value="' + esc(note) + '" aria-label="One-line note">' +
       '<button class="btn" data-action="save-note">Save</button></div></section>';
   }
 
+  function dayNav(T) {
+    var dateText = Store.parseKey(T).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric", year: "numeric" });
+    var nextDisabled = T >= ui.today ? " disabled" : "";
+    var html = '<div class="day-nav" id="day-nav">' +
+      '<button type="button" class="icon-btn" data-action="prev-day" aria-label="Previous day">\u2039</button>' +
+      '<div class="day-nav-date" id="today-date">' + esc(dateText) + '</div>' +
+      '<button type="button" class="icon-btn" data-action="next-day" aria-label="Next day"' + nextDisabled + '>\u203A</button>' +
+      '</div>';
+    if (T !== ui.today) html += '<button type="button" class="link back-today" data-action="go-today">Back to today</button>';
+    return html;
+  }
+
   function renderToday() {
-    var T = ui.today, hs = Store.habits();
+    var T = viewedDay(), hs = Store.habits();
     var sched = hs.filter(function (h) { return Store.isScheduled(h, T); });
     var rest = hs.filter(function (h) { return !Store.isScheduled(h, T); });
     var done = sched.filter(function (h) { return Store.isComplete(h, T); }).length;
     var pct = sched.length ? Math.round(done / sched.length * 100) : 0;
-    var dateText = Store.parseKey(T).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+    var title = T === ui.today ? "Today" : "Earlier day";
+    var progressLabel = T === ui.today ? "Today\u2019s progress" : "This day\u2019s progress";
+    var emptyHabits = T === ui.today ? "No habits today" : "No habits this day";
+    var restTitle = T === ui.today ? "Not scheduled today" : "Not scheduled this day";
 
-    var html = '<header class="header"><div><p class="header-kicker">Discipline</p><h1 class="header-title">Today</h1></div><div class="header-date" id="today-date">' + esc(dateText) + '</div></header>';
+    var html = '<header class="header header-day"><div><p class="header-kicker">Discipline</p><h1 class="header-title">' + title + '</h1></div></header>';
     html += '<main class="content">';
+    html += dayNav(T);
     if (!Store.storageOK()) html += '<div class="banner" role="alert">This browser is not letting the app save. Your changes may be lost when you close it.</div>';
-    html += '<section class="card summary"><div><p class="card-label">Today\u2019s progress</p><p class="summary-big" id="summary">' +
-      (sched.length ? done + ' <span>of ' + sched.length + ' done</span>' : '<span>No habits today</span>') + '</p></div>' +
+    html += '<section class="card summary"><div><p class="card-label">' + progressLabel + '</p><p class="summary-big" id="summary">' +
+      (sched.length ? done + ' <span>of ' + sched.length + ' done</span>' : '<span>' + emptyHabits + '</span>') + '</p></div>' +
       '<div class="ring" aria-hidden="true"><svg viewBox="0 0 36 36"><circle class="ring-bg" cx="18" cy="18" r="15.9"></circle>' +
       '<circle class="ring-fg" cx="18" cy="18" r="15.9" pathLength="100" stroke-dasharray="' + pct + ' 100"></circle></svg><span id="ring-pct">' + pct + '%</span></div></section>';
     html += wakeCard(T);
@@ -175,7 +213,7 @@
       html += '<div class="card empty"><p>No habits yet.</p><button class="btn primary" data-action="add-habit">Add your first habit</button></div>';
     } else {
       html += sched.map(function (h) { return habitCard(h, T, true); }).join("");
-      if (rest.length) html += '<h3 class="rest-title">Not scheduled today</h3>' + rest.map(function (h) { return habitCard(h, T, false); }).join("");
+      if (rest.length) html += '<h3 class="rest-title">' + restTitle + '</h3>' + rest.map(function (h) { return habitCard(h, T, false); }).join("");
     }
     html += checkinCard(T);
     html += '</main>';
@@ -213,13 +251,14 @@
     var cells = weeks.map(function (row) {
       return row.map(function (c) {
         var day = +c.key.slice(8);
-        if (c.future) return '<span class="hm-cell future" data-key="' + c.key + '"></span>';
+        if (c.future) return '<span class="hm-cell future" data-key="' + c.key + '" aria-hidden="true"></span>';
         var style = c.pct === null ? "" : ' style="--a:' + (0.18 + 0.82 * c.pct / 100).toFixed(2) + '"';
         var cls = "hm-cell" + (c.pct === null ? " none" : c.pct === 0 ? " zero" : c.pct === 100 ? " full" : " part") + (c.today ? " today" : "");
-        return '<span class="' + cls + '"' + style + ' data-key="' + c.key + '" data-pct="' + (c.pct === null ? "" : c.pct) + '" title="' + prettyDate(c.key) + ': ' + (c.pct === null ? "nothing scheduled" : c.pct + "%") + '">' + day + '</span>';
+        var label = prettyDate(c.key) + ": " + (c.pct === null ? "nothing scheduled" : c.pct + "%") + ". Open this day";
+        return '<button type="button" class="' + cls + '"' + style + ' data-action="open-day" data-key="' + c.key + '" data-pct="' + (c.pct === null ? "" : c.pct) + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + day + '</button>';
       }).join("");
     }).join("");
-    html += '<h2 class="section-title pad">Last 5 weeks</h2><section class="card block"><div class="chips scroll" id="hm-filter">' + chips + '</div>' +
+    html += '<h2 class="section-title pad">Last 5 weeks</h2><p class="fine">Tap a day to open it and edit that day.</p><section class="card block"><div class="chips scroll" id="hm-filter">' + chips + '</div>' +
       '<div class="heatmap" id="heatmap">' + head + cells + '</div>' +
       '<div class="legend"><span>Less</span><i class="hm-cell zero"></i><i class="hm-cell part" style="--a:0.5"></i><i class="hm-cell full"></i><span>All done</span></div></section>';
 
@@ -474,7 +513,7 @@
   // Runs every ~20 seconds, and when the app comes back to the front.
   function checkReminders() {
     refreshDay();
-    var now = new Date(), T = Store.dateKey(now), nowMin = now.getHours() * 60 + now.getMinutes();
+    var T = Store.today(), nowMin = Store.minutesNow();
     Store.habits().forEach(function (h) {
       if (!Store.isScheduled(h, T) || Store.isComplete(h, T)) return;
       h.reminders.forEach(function (t) {
@@ -514,25 +553,32 @@
     }
     var el = ev.target.closest("[data-action]");
     if (!el) return;
-    var a = el.getAttribute("data-action"), id = el.getAttribute("data-id"), T = ui.today, d = ui.draft;
+    var a = el.getAttribute("data-action"), id = el.getAttribute("data-id"), T = viewedDay(), d = ui.draft;
     switch (a) {
-      case "tab": ui.tab = el.getAttribute("data-tab"); ui.view = "main"; break;
-      case "tap": Store.tap(id, T); break;
-      case "undo": Store.undo(id, T); break;
-      case "wake-now": Store.setWake(T, Store.timeNow()); break;
+      case "tab":
+        ui.tab = el.getAttribute("data-tab"); ui.view = "main";
+        if (ui.tab === "today") { ui.day = ui.today; ui.moodDraft = undefined; ui.noteDraft = undefined; }
+        break;
+      case "prev-day": openDay(Store.addDays(T, -1)); break;
+      case "next-day": if (T < ui.today) openDay(Store.addDays(T, 1)); break;
+      case "go-today": openDay(ui.today); break;
+      case "open-day": openDay(el.getAttribute("data-key")); break;
+      case "tap": if (Store.canEditDay(T)) Store.tap(id, T); break;
+      case "undo": if (Store.canEditDay(T)) Store.undo(id, T); break;
+      case "wake-now": if (Store.canEditDay(T)) Store.setWake(T, Store.timeNow()); break;
       case "wake-clear": Store.clearWake(T); break;
       case "mood": {
         var v = +el.getAttribute("data-mood");
         ui.moodDraft = (ui.moodDraft !== undefined ? ui.moodDraft : Store.getCheckin(T).mood) === v ? null : v;
         var inp = document.getElementById("note");
         if (inp) ui.noteDraft = inp.value;
-        Store.setCheckin(T, ui.moodDraft, ui.noteDraft !== undefined ? ui.noteDraft : Store.getCheckin(T).note);
+        if (Store.canEditDay(T)) Store.setCheckin(T, ui.moodDraft, ui.noteDraft !== undefined ? ui.noteDraft : Store.getCheckin(T).note);
         break;
       }
       case "save-note": {
         var n = document.getElementById("note");
         ui.noteDraft = n ? n.value : ui.noteDraft;
-        Store.setCheckin(T, ui.moodDraft !== undefined ? ui.moodDraft : Store.getCheckin(T).mood, ui.noteDraft);
+        if (Store.canEditDay(T)) Store.setCheckin(T, ui.moodDraft !== undefined ? ui.moodDraft : Store.getCheckin(T).mood, ui.noteDraft);
         toast("Check-in saved");
         break;
       }
@@ -590,7 +636,8 @@
   root.addEventListener("change", function (ev) {
     var t = ev.target;
     if (t.id === "wake-time") {
-      if (t.value) Store.setWake(ui.today, t.value); else Store.clearWake(ui.today);
+      var day = viewedDay();
+      if (t.value) Store.setWake(day, t.value); else Store.clearWake(day);
       render();
     } else if (t.classList && t.classList.contains("rem-time") && ui.draft) {
       if (t.value) { ui.draft.reminders[+t.getAttribute("data-i")] = t.value; render(); }
@@ -604,7 +651,13 @@
   /* ---------- start ---------- */
   function refreshDay() {
     var t = Store.today();
-    if (t !== ui.today) { ui.today = t; ui.moodDraft = undefined; ui.noteDraft = undefined; if (ui.view !== "edit") render(); }
+    if (t !== ui.today) {
+      var wasOnToday = !ui.day || ui.day === ui.today;
+      ui.today = t;
+      if (wasOnToday || !ui.day || ui.day > t) ui.day = t;
+      ui.moodDraft = undefined; ui.noteDraft = undefined;
+      if (ui.view !== "edit") render();
+    }
   }
   Store.init();
   applyTheme();
@@ -613,6 +666,7 @@
   }
   Alarm.installPrime();
   ui.today = Store.today();
+  ui.day = ui.today;
   render();
   checkReminders();
   setInterval(checkReminders, CHECK_EVERY_MS);
